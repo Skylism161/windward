@@ -1,0 +1,1312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Windward — chimes of place</title>
+<style>
+  :root{
+    --bg:#e9e3d6; --ink:#1d1a15; --accent:#b0842c;
+    --serif:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,'Times New Roman',serif;
+    --sans:'Inter','Helvetica Neue',Helvetica,Arial,sans-serif;
+    --stage:min(58vw,640px);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); overflow:hidden;
+    transition:background .9s ease, color .9s ease;
+  }
+  /* linen grain */
+  .grain{
+    position:fixed; inset:0; pointer-events:none; z-index:5; opacity:.30;
+    mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  }
+  .vignette{
+    position:fixed; inset:0; pointer-events:none; z-index:4;
+    background:radial-gradient(120% 90% at 50% 40%, transparent 40%, rgba(60,50,35,.13) 100%);
+  }
+
+  /* ---------- distant scenery ---------- */
+  #scene{
+    position:fixed; inset:0; width:100%; height:100%; z-index:0;
+    filter:blur(6px) saturate(1.06);
+    transform:scale(1.06); transform-origin:50% 55%;
+    will-change:transform; pointer-events:none;
+  }
+  /* quiet ground under the text so nothing has to fight the horizon */
+  .scrim{
+    position:fixed; inset:0; z-index:3; pointer-events:none;
+    background:
+      linear-gradient(100deg, var(--bg) 4%, rgba(0,0,0,0) 46%),
+      linear-gradient(0deg,   var(--bg) 1%, rgba(0,0,0,0) 26%);
+    opacity:.58; transition:opacity .9s ease;
+  }
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:fixed; top:0; left:0; right:0; z-index:20;
+    display:flex; align-items:center; gap:28px;
+    padding:18px 26px;
+  }
+  .brand{font-family:var(--serif); font-size:15px; letter-spacing:.06em}
+  .topbar nav{display:flex; gap:20px}
+  .topbar nav button, .configure{
+    background:none; border:0; padding:4px 2px; cursor:pointer;
+    font-family:var(--sans); font-size:11.5px; letter-spacing:.09em;
+    text-transform:uppercase; color:var(--ink); opacity:.5;
+    transition:opacity .25s;
+  }
+  .topbar nav button:hover,.configure:hover{opacity:1}
+  .topbar nav button.active{opacity:1}
+  .configure{
+    margin-left:auto; opacity:1; border:1px solid rgba(0,0,0,.35);
+    border-radius:3px; padding:6px 12px; font-size:10.5px;
+    background:rgba(255,255,255,.35);
+  }
+
+  /* ---------- stage ---------- */
+  .scene{position:fixed; inset:0; z-index:1}
+  .stage{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-52%);
+    width:var(--stage); aspect-ratio:600/560;
+    transition:opacity .45s ease;
+  }
+  .stage canvas,.stage svg{position:absolute; inset:0; width:100%; height:100%}
+  .stage canvas{z-index:1}
+  .stage svg{z-index:2; overflow:visible}
+  .stage.fading{opacity:0}
+
+  /* ---------- editorial copy ---------- */
+  .copy{
+    position:fixed; left:clamp(24px,4.2vw,64px); top:50%; transform:translateY(-52%);
+    max-width:min(28vw,340px); z-index:10; transition:opacity .45s ease;
+  }
+  .eyebrow{
+    margin:0 0 18px; font-size:11px; letter-spacing:.055em; line-height:1.7; opacity:.72;
+  }
+  .eyebrow .native{font-family:var(--serif); font-size:13px; letter-spacing:.02em}
+  .eyebrow .roman{opacity:.7; font-style:italic}
+  h1.headline{
+    margin:0; font-family:var(--serif); font-weight:400;
+    font-size:clamp(30px,3.9vw,58px); line-height:1.06; letter-spacing:-.012em;
+  }
+  h1.headline .dash{opacity:.45; padding:0 .06em}
+  h1.headline i{font-style:normal; color:var(--accent); transition:color .9s ease}
+
+  .caption{display:none}
+  .card .cap{margin-top:7px; opacity:.42}
+
+  /* ---------- saying card + right rail ---------- */
+  .rail{
+    position:fixed; right:clamp(24px,4vw,60px); bottom:clamp(70px,11vh,120px);
+    width:min(24vw,258px); z-index:10;
+    display:flex; flex-direction:column; align-items:stretch; gap:22px;
+  }
+  .saying{
+    margin:0; padding:15px 0 0; border-top:1px solid rgba(0,0,0,.24);
+    opacity:0; transform:translateY(7px);
+    transition:opacity 1.2s ease, transform 1.2s ease;
+  }
+  .saying.in{opacity:1; transform:none}
+  .saying .orig{
+    margin:0 0 10px; font-family:var(--serif); font-size:11.5px; line-height:1.75;
+    color:var(--accent); opacity:.9; transition:color .9s ease;
+  }
+  .saying .orig:empty{display:none}
+  .saying .en{
+    margin:0 0 11px; font-family:var(--serif); font-style:italic;
+    font-size:14.5px; line-height:1.58; text-wrap:balance;
+  }
+  .saying figcaption{
+    font-size:9px; letter-spacing:.1em; text-transform:uppercase; opacity:.5; line-height:1.6;
+  }
+
+  /* ---------- side navigation ---------- */
+  .side{
+    position:fixed; top:50%; transform:translateY(-50%); z-index:12;
+    background:none; border:0; cursor:pointer; padding:8px;
+    display:flex; flex-direction:column; align-items:center; gap:7px;
+    color:var(--ink); opacity:.65; transition:opacity .25s, transform .25s;
+  }
+  .side:hover{opacity:1}
+  .side.prev{left:clamp(14px,2.4vw,34px)}
+  .side.next{right:clamp(14px,2.4vw,34px)}
+  .side.prev:hover{transform:translateY(-50%) translateX(-3px)}
+  .side.next:hover{transform:translateY(-50%) translateX(3px)}
+  .side .thumb{
+    width:62px; height:40px; display:block;
+    border:1px solid rgba(0,0,0,.22); background:rgba(255,255,255,.34);
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+  }
+  .side .thumb svg{width:100%; height:100%}
+  .side .lbl{font-size:9.5px; letter-spacing:.09em; text-transform:uppercase; opacity:.8}
+
+  /* ---------- bottom controls ---------- */
+  .pill{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:clamp(26px,4.4vh,44px);
+    z-index:14; cursor:pointer;
+    display:flex; align-items:center; gap:8px;
+    padding:8px 18px; border-radius:999px;
+    border:1px solid rgba(0,0,0,.28); background:rgba(255,255,255,.5);
+    font-size:10.5px; letter-spacing:.10em; text-transform:uppercase; color:var(--ink);
+    backdrop-filter:blur(3px); transition:background .25s,border-color .25s;
+  }
+  .pill:hover{background:rgba(255,255,255,.85)}
+  .pill .dot{
+    width:6px; height:6px; border-radius:50%; background:var(--accent);
+    transition:background .9s ease, transform .3s;
+  }
+  .pill.live .dot{animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.7);opacity:.45}}
+
+  .dots{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:clamp(12px,1.9vh,20px);
+    z-index:14; display:flex; gap:7px;
+  }
+  .dots button{
+    width:5px; height:5px; padding:0; border-radius:50%; cursor:pointer;
+    border:0; background:var(--ink); opacity:.22; transition:opacity .3s,transform .3s;
+  }
+  .dots button.on{opacity:.8; transform:scale(1.5)}
+
+  /* ---------- overlays ---------- */
+  .sheet{
+    position:fixed; inset:0; z-index:30; display:none;
+    background:color-mix(in srgb, var(--bg) 88%, #000 4%);
+    padding:84px clamp(26px,6vw,90px) 40px; overflow:auto;
+  }
+  .sheet.open{display:block}
+  .sheet h2{
+    font-family:var(--serif); font-weight:400; font-size:clamp(24px,3vw,38px);
+    margin:0 0 8px;
+  }
+  .sheet .sub{font-size:11px; letter-spacing:.06em; opacity:.55; margin:0 0 34px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:20px}
+  .card{
+    background:rgba(255,255,255,.36); border:1px solid rgba(0,0,0,.14);
+    cursor:pointer; text-align:left; padding:0 0 14px; color:var(--ink);
+    transition:transform .25s, border-color .25s, background .25s;
+  }
+  .card:hover{transform:translateY(-3px); border-color:rgba(0,0,0,.4); background:rgba(255,255,255,.6)}
+  .card .art{height:112px; display:block; width:100%}
+  .card .nm{font-family:var(--serif); font-size:18px; padding:10px 14px 2px}
+  .card .gl{font-size:10px; letter-spacing:.05em; opacity:.55; padding:0 14px; line-height:1.6}
+  .prose{max-width:56ch; font-size:13px; line-height:1.85; opacity:.8}
+  .prose p{margin:0 0 16px}
+  .closex{
+    position:fixed; top:18px; right:26px; z-index:31;
+    background:none; border:1px solid rgba(0,0,0,.35); border-radius:3px;
+    padding:6px 12px; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase;
+    cursor:pointer; color:var(--ink);
+  }
+
+  /* ---------- configure panel ---------- */
+  .panel{
+    position:fixed; top:58px; right:26px; z-index:32; width:238px; display:none;
+    background:color-mix(in srgb, var(--bg) 82%, #fff 18%);
+    border:1px solid rgba(0,0,0,.24); padding:18px 18px 16px;
+    box-shadow:0 18px 40px -22px rgba(40,32,20,.6);
+  }
+  .panel.open{display:block}
+  .panel h3{margin:0 0 14px; font-size:10px; letter-spacing:.13em; text-transform:uppercase; opacity:.55; font-weight:500}
+  .row{margin-bottom:14px}
+  .row label{display:flex; justify-content:space-between; font-size:11px; opacity:.8; margin-bottom:6px}
+  .row input[type=range]{width:100%; accent-color:var(--accent)}
+  .row.check label{justify-content:flex-start; gap:9px; cursor:pointer; align-items:center}
+  .row.check input{accent-color:var(--accent)}
+
+  @media (max-width:900px){
+    :root{--stage:min(86vw,460px)}
+    body{overflow-y:auto}
+    .stage{top:44%}
+    .copy{
+      position:absolute; left:22px; right:22px; top:auto; bottom:16vh;
+      transform:none; max-width:none;
+    }
+    h1.headline{font-size:clamp(26px,7.4vw,40px)}
+    .side .thumb{width:44px; height:30px}
+    .side .lbl{display:none}
+    .rail{left:22px; right:22px; bottom:52px; width:auto; gap:0}
+    .copy{bottom:26vh}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .pill.live .dot{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="vignette"></div>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="scrim"></div>
+<div class="grain"></div>
+
+<header class="topbar">
+  <div class="brand">Windward</div>
+  <nav>
+    <button data-sheet="" class="active">Home</button>
+    <button data-sheet="destinations">Destinations</button>
+    <button data-sheet="about">About</button>
+  </nav>
+  <button class="configure" id="configBtn">Configure</button>
+</header>
+
+<div class="panel" id="panel">
+  <h3>Configure</h3>
+  <div class="row"><label>Volume <span id="volVal">70</span></label>
+    <input type="range" id="vol" min="0" max="100" value="70"></div>
+  <div class="row"><label>Wind <span id="windVal">60</span></label>
+    <input type="range" id="windS" min="0" max="100" value="60"></div>
+  <div class="row check"><label><input type="checkbox" id="drift"> Drift between places</label></div>
+  <div class="row check"><label><input type="checkbox" id="calm"> Reduce motion</label></div>
+</div>
+
+<main class="scene">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div id="roofHost"></div>
+  </div>
+</main>
+
+<div class="copy" id="copy">
+  <p class="eyebrow">
+    <span class="native" id="native"></span>
+    <span class="roman" id="roman"></span>
+    <span class="gloss" id="gloss"></span>
+  </p>
+  <h1 class="headline" id="headline"></h1>
+</div>
+
+<div class="rail">
+  <figure class="saying" id="saying">
+    <p class="orig" id="sayOrig"></p>
+    <blockquote class="en" id="sayEn"></blockquote>
+    <figcaption id="sayWho"></figcaption>
+  </figure>
+  <p class="caption" id="caption"></p>
+</div>
+
+<button class="side prev" id="prevBtn"><span class="thumb" id="prevThumb"></span><span class="lbl" id="prevLbl"></span></button>
+<button class="side next" id="nextBtn"><span class="thumb" id="nextThumb"></span><span class="lbl" id="nextLbl"></span></button>
+
+<button class="pill" id="soundBtn"><span class="dot"></span><span id="soundTxt">Listen</span></button>
+<div class="dots" id="dots"></div>
+
+<section class="sheet" id="sheet-destinations">
+  <h2>Destinations</h2>
+  <p class="sub">Eight roofs, eight weathers.</p>
+  <div class="grid" id="destGrid"></div>
+</section>
+
+<section class="sheet" id="sheet-about">
+  <h2>About</h2>
+  <p class="sub">One page, no recordings.</p>
+  <div class="prose">
+    <p>Every sound here is synthesised in the browser. There are no audio files — each place is a set of
+    partials, a decay curve and a scale, struck by the same wind that moves the strands on screen.</p>
+    <p>A bronze temple bell and a glass <i>fūrin</i> differ less in pitch than in how they fall silent.
+    That difference is the whole instrument.</p>
+    <p>The roofs are drawn as vectors rather than photographed, so they are impressions of a form, not
+    records of a building. The gable for Aotearoa is deliberately left uncarved.</p>
+  </div>
+</section>
+<button class="closex" id="closeX" style="display:none">Close</button>
+
+<script>
+"use strict";
+
+/* ============================================================
+   1. PLACES
+   ============================================================ */
+const COUNTRIES = [
+  {
+    id:'vietnam', name:'Vietnam',
+    bg:'#e6e4d6', ink:'#1a1c18', accent:'#8c2f27',
+    native:'Duyên', roman:'/zwiən/', gloss:'An affinity that arrives on its own',
+    headline:'Vietnam <span class="dash">—</span> river light, <i>lacquer dark</i>',
+    caption:'Bamboo against bamboo — a dry wooden knock with almost no ring, the way a t’rưng answers a draught off the water.',
+    glyphs:'duyêngiótrésôngtrầmmáiđìnhnướcmưalá',
+    root:466.16, scale:[0,2,5,7,9,12,14,17,19,21],
+    timbre:{partials:[1,3.0,5.8],amps:[1,.30,.12],decay:.62,pdecay:.5,attack:.001,
+            cutoff:3200,wave:'triangle',noise:.24,noiseF:2.2,noiseD:.05}
+  },
+  {
+    id:'china', name:'China',
+    bg:'#eae3d2', ink:'#1d1a15', accent:'#b0842c',
+    native:'缘分', roman:'yuánfèn', gloss:'A destined meeting',
+    headline:'China <span class="dash">—</span> roofs that <i>refuse gravity</i>',
+    caption:'Bronze temple bells tuned to a pentatonic scale — a long decay under a ridge of glazed tile that keeps the rain honest.',
+    glyphs:'缘分风铃庭院丝路金瓦檐云雨山水月',
+    root:392.00, scale:[0,2,4,7,9,12,14,16,19,21],
+    timbre:{partials:[1,2.0,3.01,4.2,5.43],amps:[1,.50,.34,.20,.12],decay:6.5,pdecay:.62,
+            attack:.002,cutoff:5200,noise:.05,noiseF:4,noiseD:.05}
+  },
+  {
+    id:'japan', name:'Japan',
+    bg:'#e9e5dc', ink:'#1b1917', accent:'#b2372c',
+    native:'一期一会', roman:'ichigo ichie', gloss:'One time, one meeting',
+    headline:'Japan <span class="dash">—</span> red eaves <i>in the mist</i>',
+    caption:'A glass fūrin — bright, brief, almost fragile. The paper strip hanging beneath it does all of the listening.',
+    glyphs:'一期一会風鈴軒雨霧石庭静音空',
+    root:587.33, scale:[0,2,3,7,8,12,14,15,19,20],
+    timbre:{partials:[1,2.76,5.10,8.90],amps:[1,.45,.22,.10],decay:2.6,pdecay:.50,
+            attack:.001,cutoff:9000,noise:.09,noiseF:6,noiseD:.03}
+  },
+  {
+    id:'kazakhstan', name:'Kazakhstan',
+    bg:'#ece7dc', ink:'#1a1a1c', accent:'#9c3b2e',
+    native:'Жол', roman:'jol', gloss:'The open road',
+    headline:'Kazakhstan <span class="dash">—</span> a home <i>that folds</i>',
+    caption:'A low metal drone under the felt — the shanyrak ring humming the way a dombra does when nobody is playing it.',
+    glyphs:'ЖОЛДАЛАШАҢЫРАҚЖЕЛКҮНАСПАНҚЫСЖАЗ',
+    root:293.66, scale:[0,2,3,5,7,10,12,14,15,17],
+    timbre:{partials:[1,1.50,2.40,3.60,5.10],amps:[1,.50,.40,.22,.12],decay:8,pdecay:.70,
+            attack:.004,cutoff:3600,noise:.04,noiseF:3,noiseD:.07}
+  },
+  {
+    id:'india', name:'India',
+    bg:'#eee6d9', ink:'#21181a', accent:'#9d2b5e',
+    native:'मल्हार', roman:'malhār', gloss:'The raga that calls the rain',
+    headline:'India <span class="dash">—</span> a raga <i>that summons rain</i>',
+    caption:'Brass temple bells beneath a sandstone chhatri — tuned a few cents apart, so the beats between them shimmer instead of settling.',
+    glyphs:'मघपवरसजनधकलतबहअआइउएओयश',
+    root:415.30, scale:[0,2,3,5,7,9,10,12,14,15],
+    timbre:{partials:[1,2.32,3.42,4.51,6.10],amps:[1,.55,.38,.24,.14],decay:4.6,pdecay:.66,
+            attack:.002,cutoff:6200,noise:.10,noiseF:4.5,noiseD:.05}
+  },
+  {
+    id:'portugal', name:'Portugal',
+    bg:'#e8e8e0', ink:'#16202b', accent:'#2a5b93',
+    native:'Saudade', roman:'/sɐwˈdaðɨ/', gloss:'The ache for what is absent',
+    headline:'Portugal <span class="dash">—</span> salt air, <i>blue tile</i>',
+    caption:'Glazed ceramic over a small bronze bell-gable — azulejo clink above a bell that carries all the way down the hill.',
+    glyphs:'SAUDADEAZULEJOMARSALSINOVENTOLUZONDA',
+    root:349.23, scale:[0,1,4,5,7,8,11,12,13,16],
+    timbre:{partials:[1,2.40,4.30,6.60],amps:[1,.50,.28,.14],decay:1.7,pdecay:.55,
+            attack:.001,cutoff:7000,noise:.17,noiseF:5,noiseD:.04}
+  },
+  {
+    id:'australia', name:'Australia',
+    bg:'#ece4d6', ink:'#20190f', accent:'#a8492a',
+    native:'Country', roman:'', gloss:'Land as living kin, not scenery',
+    headline:'Australia <span class="dash">—</span> iron, dust, <i>and distance</i>',
+    caption:'Long aluminium tubes under a bullnose verandah — deep, slow, and mostly silence between the strikes.',
+    glyphs:'COUNTRYDUSTIRONHEATGUMWINDREDSALTBARK',
+    root:196.00, scale:[0,3,5,7,10,12,15,17,19],
+    timbre:{partials:[1,2.76,5.40,8.93],amps:[1,.42,.20,.09],decay:9,pdecay:.62,
+            attack:.003,cutoff:2600,noise:.05,noiseF:2,noiseD:.06}
+  },
+  {
+    id:'newzealand', name:'New Zealand',
+    bg:'#e4e7de', ink:'#141c18', accent:'#2f6b52',
+    native:'Manaakitanga', roman:'ma-naa-ki-ta-nga', gloss:'The duty to care for others',
+    headline:'New Zealand <span class="dash">—</span> a gable <i>that remembers</i>',
+    caption:'Pounamu and pāua — a warm stony knock with a shell shimmer over it, and wind off open water underneath.',
+    glyphs:'MANAAKITANGAMOANAKORUPONGAWHENUAHAUTAI',
+    root:329.63, scale:[0,2,4,7,9,11,12,14,16,19],
+    timbre:{partials:[1,2.10,3.50,5.00],amps:[1,.42,.24,.10],decay:3.0,pdecay:.58,
+            attack:.002,cutoff:4200,noise:.13,noiseF:3.5,noiseD:.06}
+  }
+];
+
+/* ---- 1b. SAYINGS -------------------------------------------------------
+   One line per place, drawn from public-domain sources. English renderings
+   are plain and literal rather than borrowed from a modern translator.     */
+const SAYINGS = {
+  vietnam:{
+    orig:'Cảnh nào cảnh chẳng đeo sầu — Người buồn cảnh có vui đâu bao giờ',
+    en:'No landscape is ever free of sorrow. To one who grieves, has any scene ever been glad?',
+    who:'Nguyễn Du · Truyện Kiều, c. 1820'
+  },
+  china:{
+    orig:'空山不見人，但聞人語響',
+    en:'Empty mountain — no one in sight. Only the sound of a voice, coming back.',
+    who:'Wang Wei · Deer Enclosure, 8th c.'
+  },
+  japan:{
+    orig:'花の色は移りにけりな いたづらに わが身世にふる ながめせしまに',
+    en:'The colour of the blossom faded away for nothing, while I gazed out at the long rains, and my life went by.',
+    who:'Ono no Komachi · Kokinshū, 9th c.'
+  },
+  kazakhstan:{
+    orig:'',
+    en:'However good a thought, it is tarnished by passing through human lips.',
+    who:'Abai Qunanbaiuly · Book of Words, 1890s'
+  },
+  india:{
+    orig:'मोको कहाँ ढूँढ़े बन्दे, मैं तो तेरे पास में',
+    en:'Where do you go looking for me, friend? I am right here, beside you.',
+    who:'Kabir · doha, 15th c.'
+  },
+  portugal:{
+    orig:'Não sou nada. Nunca serei nada. Não posso querer ser nada. À parte isso, tenho em mim todos os sonhos do mundo.',
+    en:'I am nothing. I will never be anything. I cannot even wish to be anything. Apart from that, I carry inside me every dream in the world.',
+    who:'Fernando Pessoa · Tabacaria, 1928'
+  },
+  australia:{
+    orig:'',
+    en:'For flood and fire and famine, she pays us back threefold.',
+    who:'Dorothea Mackellar · My Country, 1908'
+  },
+  newzealand:{
+    orig:'Ka mua, ka muri',
+    en:'Walking backwards into the future — we face what has been in order to move toward what comes.',
+    who:'Whakataukī · traditional'
+  }
+};
+let sayingShown=false, sayingT=0;
+
+/* ---- 1c. SCENERY -------------------------------------------------------
+   A recognisable horizon per place, drawn from deterministic sine sums plus
+   a few hand-placed landmarks, then softened just enough to sit behind the
+   roof. Palettes are warm dawn light throughout, no greys. `sharp` above 1
+   pulls narrow towers, below 1 flattens into dune and plateau.            */
+const SCENES = {
+  vietnam:{
+    sky:['#fdf0cf','#f8dda6','#f3c88d'], sun:{x:.66,y:.34,r:.52,c:'#ffe7b4'},
+    layers:[
+      {base:.60, amp:.26, f:[2.4,5.3,10.1], ph:[0.4,1.9,3.1], sharp:4.2, col:'#a9cbb6'},
+      {base:.66, amp:.23, f:[1.8,4.5,8.3],  ph:[2.2,0.7,4.4], sharp:4.6, col:'#82b09a'},
+      {base:.73, amp:.19, f:[1.3,3.2,6.4],  ph:[1.1,3.3,0.9], sharp:3.8, col:'#5c9179'},
+      {type:'flat', base:.79, col:'#8ec6bb', reflect:'#f6d5a2'}
+    ]},
+  china:{
+    sky:['#fdf2d2','#f9e2ac','#f4d093'], sun:{x:.38,y:.30,r:.50,c:'#ffe9bb'},
+    layers:[
+      {base:.50, amp:.28, f:[2.8,6.1,11.7], ph:[0.9,2.6,1.4], sharp:4.4, col:'#bcd6b8'},
+      {base:.59, amp:.25, f:[2.2,4.8,9.1],  ph:[2.7,1.2,3.8], sharp:4.0, col:'#95bd9c'},
+      {base:.68, amp:.21, f:[1.6,3.6,7.0],  ph:[1.6,3.9,0.5], sharp:3.6, col:'#6da081'},
+      {base:.77, amp:.15, f:[1.1,2.4,5.0],  ph:[0.3,1.7,2.9], sharp:3.0, col:'#4a7d64'},
+      {type:'flat', base:.83, col:'#9ec9ac', reflect:'#f7dcab'}
+    ]},
+  japan:{
+    sky:['#fde6e1','#fbcfcc','#f7b2b3'], sun:{x:.30,y:.26,r:.46,c:'#fff0e4'},
+    layers:[
+      {type:'cone', cx:.54, w:.50, h:.32, base:.74, flat:.045, col:'#cf929a', cap:'#fdf1ee'},
+      {base:.77, amp:.08, f:[1.4,3.2,6.1], ph:[1.2,2.8,0.6], sharp:1.8, col:'#b87a86'},
+      {base:.84, amp:.06, f:[0.9,2.1,4.3], ph:[2.4,0.8,3.5], sharp:1.4, col:'#9a5f70'}
+    ]},
+  kazakhstan:{
+    sky:['#fdf1cb','#f9dfa2','#f3c477'], sun:{x:.52,y:.60,r:.40,c:'#ffd98f'},
+    layers:[
+      {base:.72, amp:.04,  f:[0.7,1.6,3.2], ph:[0.5,2.1,3.7], sharp:1.2, col:'#e0b87c'},
+      {base:.79, amp:.028, f:[0.5,1.1,2.4], ph:[2.8,1.4,0.2], sharp:1.0, col:'#c9a065'},
+      {type:'flat', base:.85, col:'#b0864e'}
+    ]},
+  india:{
+    sky:['#fdeac6','#fbd096','#f7b06e'], sun:{x:.70,y:.38,r:.46,c:'#ffdfa2'},
+    layers:[
+      {base:.64, amp:.11,  f:[1.3,3.0,5.8], ph:[1.8,0.4,2.9], sharp:2.4, col:'#e5b078'},
+      {base:.73, amp:.085, f:[0.8,1.7,3.3], ph:[0.7,2.5,1.1], sharp:0.60, col:'#cf8f57'},
+      {base:.82, amp:.065, f:[0.6,1.3,2.6], ph:[2.2,3.6,0.9], sharp:0.50, col:'#b26f3e'}
+    ]},
+  portugal:{
+    sky:['#fde4c6','#fbc59c','#f5a179'], sun:{x:.24,y:.44,r:.44,c:'#ffd3a3'},
+    layers:[
+      {base:.60, amp:.075, f:[1.1,2.6,4.9], ph:[0.6,2.2,3.4], sharp:2.0, col:'#cf8a63'},
+      {base:.68, amp:.05,  f:[0.8,1.9,3.6], ph:[2.9,1.1,0.4], sharp:1.8, col:'#ad6a49'},
+      {type:'stacks', base:.755, col:'#c07d55',
+       items:[[.14,.055,.085],[.22,.038,.055],[.79,.048,.072],[.88,.03,.045]]},
+      {type:'flat', base:.755, col:'#6fb0a6', reflect:'#f8c79a'}
+    ]},
+  australia:{
+    sky:['#fdedc8','#f9cd97','#f2a56c'], sun:{x:.74,y:.32,r:.48,c:'#ffd69c'},
+    layers:[
+      {base:.68, amp:.06,  f:[0.9,2.0,4.1], ph:[1.4,3.1,0.8], sharp:0.42, col:'#c9784a'},
+      {base:.77, amp:.042, f:[0.6,1.4,2.8], ph:[2.6,0.9,3.3], sharp:0.38, col:'#a85735'},
+      {type:'flat', base:.84, col:'#d09a63'},
+      {type:'trees', base:.845, col:'#6f3b26',
+       items:[[.13,1.0],[.19,.68],[.83,.88],[.90,1.12],[.71,.55]]}
+    ]},
+  newzealand:{
+    sky:['#fcf0cd','#f4e2a6','#e8d191'], sun:{x:.44,y:.28,r:.48,c:'#fff0bb'},
+    layers:[
+      {base:.52, amp:.25, f:[2.0,4.4,8.7], ph:[0.8,2.9,1.6], sharp:3.4, col:'#cfe0c2'},
+      {base:.62, amp:.20, f:[1.6,3.5,6.9], ph:[2.4,1.0,3.7], sharp:3.0, col:'#93bda1'},
+      {base:.72, amp:.15, f:[1.1,2.5,4.9], ph:[1.3,3.4,0.7], sharp:2.6, col:'#5e9479'},
+      {base:.80, amp:.09, f:[0.8,1.8,3.5], ph:[3.0,1.5,2.2], sharp:2.2, col:'#3d6d5b'},
+      {type:'flat', base:.855, col:'#79b6a4', reflect:'#f7e6ac'}
+    ]}
+};
+
+const sceneCv = document.getElementById('scene');
+const sctx = sceneCv.getContext('2d');
+
+/* normalised 0..1 ridge profile; sharp bends it toward peaks or plateaus */
+function profile(t, L){
+  const s = Math.sin(t*L.f[0]*Math.PI*2 + L.ph[0])
+          + Math.sin(t*L.f[1]*Math.PI*2 + L.ph[1])*0.55
+          + Math.sin(t*L.f[2]*Math.PI*2 + L.ph[2])*0.28;
+  return Math.pow((s/1.83+1)/2, L.sharp);
+}
+
+function drawScene(c){
+  const S = SCENES[c.id]; if(!S) return;
+  const w = sceneCv.width, h = sceneCv.height;
+  sctx.setTransform(1,0,0,1,0,0);
+  sctx.clearRect(0,0,w,h);
+  sctx.globalAlpha = 1;
+
+  const sky = sctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0, S.sky[0]);
+  sky.addColorStop(.46, S.sky[1]);
+  sky.addColorStop(1, S.sky[2]);
+  sctx.fillStyle = sky; sctx.fillRect(0,0,w,h);
+
+  if(S.sun){
+    const sx=w*S.sun.x, sy=h*S.sun.y, r=Math.max(w,h)*S.sun.r;
+    const g=sctx.createRadialGradient(sx,sy,0,sx,sy,r);
+    g.addColorStop(0,   hexA(S.sun.c,.95));
+    g.addColorStop(.18, hexA(S.sun.c,.62));
+    g.addColorStop(.55, hexA(S.sun.c,.20));
+    g.addColorStop(1,   hexA(S.sun.c,0));
+    sctx.fillStyle=g; sctx.fillRect(0,0,w,h);
+  }
+
+  S.layers.forEach(L=>{
+    const y0 = h*L.base;
+    sctx.fillStyle = L.col;
+
+    if(L.type==='flat'){
+      sctx.fillRect(0, y0, w, h-y0);
+      if(L.reflect){
+        const g=sctx.createLinearGradient(0,y0,0,h);
+        g.addColorStop(0, hexA(L.reflect,.55));
+        g.addColorStop(1, hexA(L.reflect,0));
+        sctx.fillStyle=g; sctx.fillRect(w*0.18, y0, w*0.64, h-y0);
+      }
+      return;
+    }
+    if(L.type==='stacks'){
+      L.items.forEach(it=>{
+        const x=w*it[0], bw=w*it[1], bh=h*it[2];
+        sctx.beginPath();
+        sctx.moveTo(x-bw/2, y0);
+        sctx.lineTo(x-bw/2, y0-bh+bw*0.4);
+        sctx.quadraticCurveTo(x-bw/2, y0-bh, x, y0-bh);
+        sctx.quadraticCurveTo(x+bw/2, y0-bh, x+bw/2, y0-bh+bw*0.4);
+        sctx.lineTo(x+bw/2, y0);
+        sctx.closePath(); sctx.fill();
+      });
+      return;
+    }
+    if(L.type==='trees'){
+      L.items.forEach(it=>{
+        const x=w*it[0], s=it[1], th=h*0.085*s, tw=Math.max(1.4, w*0.004*s);
+        sctx.fillRect(x-tw/2, y0-th, tw, th);
+        sctx.beginPath();
+        sctx.ellipse(x, y0-th, w*0.020*s, h*0.026*s, 0, 0, Math.PI*2);
+        sctx.ellipse(x-w*0.017*s, y0-th*0.86, w*0.014*s, h*0.018*s, 0, 0, Math.PI*2);
+        sctx.ellipse(x+w*0.016*s, y0-th*0.90, w*0.013*s, h*0.017*s, 0, 0, Math.PI*2);
+        sctx.fill();
+      });
+      return;
+    }
+    if(L.type==='cone'){
+      const cx=w*L.cx, half=w*L.w/2, top=h*(L.base-L.h), fl=w*L.flat;
+      sctx.beginPath();
+      sctx.moveTo(cx-half, y0);
+      sctx.quadraticCurveTo(cx-half*0.32, top+h*0.035, cx-fl, top);
+      sctx.lineTo(cx+fl, top);
+      sctx.quadraticCurveTo(cx+half*0.32, top+h*0.035, cx+half, y0);
+      sctx.closePath(); sctx.fill();
+      if(L.cap){
+        const cw=half*0.26, cy=top+h*0.052;
+        sctx.beginPath();
+        sctx.moveTo(cx-fl-cw, cy);
+        sctx.lineTo(cx-fl, top); sctx.lineTo(cx+fl, top);
+        sctx.lineTo(cx+fl+cw, cy);
+        sctx.quadraticCurveTo(cx, cy+h*0.016, cx-fl-cw, cy);
+        sctx.closePath(); sctx.fillStyle=L.cap; sctx.fill();
+      }
+      return;
+    }
+    const step=Math.max(2, Math.floor(w/320));
+    sctx.beginPath();
+    sctx.moveTo(0,h);
+    sctx.lineTo(0, y0 - h*L.amp*profile(0,L));
+    for(let x=step; x<=w; x+=step) sctx.lineTo(x, y0 - h*L.amp*profile(x/w,L));
+    sctx.lineTo(w,h); sctx.closePath(); sctx.fill();
+  });
+}
+
+function resizeScene(){
+  const w=Math.round(window.innerWidth*0.8), h=Math.round(window.innerHeight*0.8);
+  if(w===sceneCv.width && h===sceneCv.height) return false;
+  sceneCv.width=w; sceneCv.height=h;
+  return true;
+}
+
+
+/* ============================================================
+   2. ROOF GEOMETRY  (viewBox 0 0 600 560)
+   ============================================================ */
+const f1 = n => n.toFixed(1);
+const P  = p => f1(p[0]) + ',' + f1(p[1]);
+
+/* control points for one half of a flared east-asian roof */
+function flaredPts(cx,y0,w,h,tip,off,dir){
+  const hw = (w/2)*dir;
+  return [
+    [cx+hw*0.30,  y0+h*0.10+off],
+    [cx+hw*0.62,  y0+h*0.34+off],
+    [cx+hw*0.80,  y0+h*0.66+off],
+    [cx+hw*0.90,  y0+h*0.84+off],
+    [cx+hw*0.965, y0+h*1.02+off],
+    [cx+hw,       y0+h-tip+off]
+  ];
+}
+function flaredRoof(cx,y0,w,h,tip,th){
+  const l0=flaredPts(cx,y0,w,h,tip,0,-1),  r0=flaredPts(cx,y0,w,h,tip,0,1);
+  const l1=flaredPts(cx,y0,w,h,tip,th,-1), r1=flaredPts(cx,y0,w,h,tip,th,1);
+  return `M ${P(l0[5])} C ${P(l0[4])} ${P(l0[3])} ${P(l0[2])}`
+       + ` C ${P(l0[1])} ${P(l0[0])} ${f1(cx)},${f1(y0)}`
+       + ` C ${P(r0[0])} ${P(r0[1])} ${P(r0[2])} C ${P(r0[3])} ${P(r0[4])} ${P(r0[5])}`
+       + ` L ${P(r1[5])} C ${P(r1[4])} ${P(r1[3])} ${P(r1[2])}`
+       + ` C ${P(r1[1])} ${P(r1[0])} ${f1(cx)},${f1(y0+th)}`
+       + ` C ${P(l1[0])} ${P(l1[1])} ${P(l1[2])} C ${P(l1[3])} ${P(l1[4])} ${P(l1[5])} Z`;
+}
+/* the outer (upper) edge only — used for the ridge highlight */
+function flaredEdge(cx,y0,w,h,tip){
+  const l=flaredPts(cx,y0,w,h,tip,0,-1), r=flaredPts(cx,y0,w,h,tip,0,1);
+  return `M ${P(l[5])} C ${P(l[4])} ${P(l[3])} ${P(l[2])} C ${P(l[1])} ${P(l[0])} ${f1(cx)},${f1(y0)}`
+       + ` C ${P(r[0])} ${P(r[1])} ${P(r[2])} C ${P(r[3])} ${P(r[4])} ${P(r[5])}`;
+}
+function spiral(cx,cy,r0,turns,dir){
+  let d = `M ${f1(cx+r0)},${f1(cy)}`;
+  for(let i=1;i<=64;i++){
+    const t=i/64, a=dir*t*turns*Math.PI*2, rr=r0*(1-t*0.93);
+    d += ` L ${f1(cx+Math.cos(a)*rr)},${f1(cy+Math.sin(a)*rr)}`;
+  }
+  return d;
+}
+function tilePattern(id,a,b,w){
+  return `<pattern id="${id}" width="${w}" height="${w}" patternUnits="userSpaceOnUse">
+    <rect width="${w}" height="${w}" fill="${a}"/>
+    <rect width="${w*0.42}" height="${w}" fill="${b}"/></pattern>`;
+}
+
+/* a cusped (scalloped) arch — lobes bulge inward toward the opening's centre */
+function cuspArch(x0,x1,ySpring,h,lobes){
+  const cx=(x0+x1)/2, r=(x1-x0)/2;
+  const pt=t=>[cx-r*Math.cos(t), ySpring-h*Math.sin(t)];
+  let d=`M ${P(pt(0))}`;
+  for(let i=1;i<=lobes;i++){
+    const a=pt((i-1)*Math.PI/lobes), b=pt(i*Math.PI/lobes);
+    const mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2;
+    const dx=cx-mx, dy=ySpring-my, L=Math.hypot(dx,dy)||1;
+    const k=(Math.PI*r/lobes)*0.26;
+    d+=` Q ${f1(mx+dx/L*k)},${f1(my+dy/L*k)} ${P(b)}`;
+  }
+  return d+' Z';
+}
+/* Each builder returns { body:<svg markup>, eave:{y,x0,x1} } */
+const ROOFS = {
+
+  china(){
+    const up = flaredRoof(300, 62, 268, 76, 17, 15);
+    const lo = flaredRoof(300,132, 404, 96, 24, 19);
+    return {
+      defs: tilePattern('t-china','#c9982f','#a97c22',9),
+      body:`
+        <rect x="272" y="120" width="56" height="26" fill="#8d2f24"/>
+        <path d="${lo}" fill="url(#t-china)" stroke="#7d5a13" stroke-width="1.2"/>
+        <path d="${flaredEdge(300,132,404,96,24)}" fill="none" stroke="#e8c766" stroke-width="2.4" opacity=".75"/>
+        <path d="${up}" fill="url(#t-china)" stroke="#7d5a13" stroke-width="1.2"/>
+        <path d="${flaredEdge(300,62,268,76,17)}" fill="none" stroke="#e8c766" stroke-width="2.4" opacity=".75"/>
+        <rect x="288" y="212" width="24" height="14" fill="#8d2f24" opacity=".85"/>
+        <circle cx="300" cy="52" r="7" fill="#c9982f" stroke="#7d5a13" stroke-width="1.2"/>
+        <rect x="298.5" y="30" width="3" height="24" fill="#7d5a13"/>`,
+      eave:{ y:226, x0:104, x1:496 }
+    };
+  },
+
+  japan(){
+    const r = flaredRoof(300, 96, 430, 108, 20, 21);
+    return {
+      defs: tilePattern('t-japan','#b8382b','#992b21',10),
+      body:`
+        <path d="${r}" fill="url(#t-japan)" stroke="#5d1b14" stroke-width="1.3"/>
+        <path d="${flaredEdge(300,96,430,108,20)}" fill="none" stroke="#2a2320" stroke-width="5" opacity=".9"/>
+        <rect x="243" y="86" width="114" height="13" rx="3" fill="#2a2320"/>
+        <circle cx="243" cy="92" r="7" fill="#2a2320"/><circle cx="357" cy="92" r="7" fill="#2a2320"/>
+        <path d="M300,86 L300,66 M286,70 L314,70" stroke="#2a2320" stroke-width="4" stroke-linecap="round"/>`,
+      eave:{ y:205, x0:96, x1:504 }
+    };
+  },
+
+  vietnam(){
+    const r = flaredRoof(300, 100, 424, 100, 40, 15);
+    return {
+      defs: tilePattern('t-viet','#3b4a44','#2c3833',8),
+      body:`
+        <path d="${r}" fill="url(#t-viet)" stroke="#1c2622" stroke-width="1.2"/>
+        <path d="${flaredEdge(300,100,424,100,40)}" fill="none" stroke="#8c2f27" stroke-width="2.6" opacity=".8"/>
+        <rect x="252" y="90" width="96" height="12" rx="2" fill="#8c2f27"/>
+        <path d="${spiral(96,150,13,1.5,-1)}" fill="none" stroke="#8c2f27" stroke-width="2.4"/>
+        <path d="${spiral(504,150,13,1.5,1)}" fill="none" stroke="#8c2f27" stroke-width="2.4"/>
+        <circle cx="300" cy="82" r="6" fill="#8c2f27"/>`,
+      eave:{ y:190, x0:100, x1:500 }
+    };
+  },
+
+  kazakhstan(){
+    let ribs='';
+    for(let i=1;i<12;i++){
+      const t=i/12, x=112+t*376;
+      ribs += `<path d="M300,116 Q ${f1(300+(x-300)*0.62)},${f1(150)} ${f1(x)},204"
+                 fill="none" stroke="#c9c0ae" stroke-width="1.1" opacity=".8"/>`;
+    }
+    let orn='';
+    for(let i=0;i<26;i++){
+      const x=118+i*14.4;
+      orn += `<path d="M${f1(x)},212 l7,-9 l7,9 z" fill="#9c3b2e" opacity=".85"/>`;
+    }
+    return {
+      defs:'',
+      body:`
+        <path d="M112,206 C112,146 184,102 300,102 C416,102 488,146 488,206 Z"
+              fill="#efeade" stroke="#b6ac97" stroke-width="1.3"/>
+        ${ribs}
+        <rect x="112" y="204" width="376" height="18" fill="#efeade" stroke="#b6ac97" stroke-width="1"/>
+        ${orn}
+        <ellipse cx="300" cy="104" rx="54" ry="17" fill="#f6f2e8" stroke="#9c3b2e" stroke-width="2.4"/>
+        <path d="M246,104 h108 M300,88 v32 M262,94 Q300,116 338,94 M262,114 Q300,92 338,114"
+              fill="none" stroke="#9c3b2e" stroke-width="1.6" opacity=".85"/>`,
+      eave:{ y:222, x0:118, x1:482 }
+    };
+  },
+
+  india(){
+    let cols='';
+    [136,244,356,464].forEach(x=>{
+      cols += `<rect x="${f1(x-10)}" y="163" width="20" height="7" fill="#cf9d84"/>`
+            + `<rect x="${f1(x-7)}" y="170" width="14" height="38" fill="#dcb69f" stroke="#b9836a" stroke-width="1"/>`;
+    });
+    let arches='';
+    [[143,237],[251,349],[363,457]].forEach(b=>{
+      arches += `<path d="${cuspArch(b[0],b[1],206,34,5)}" fill="#7d5343" opacity=".82"/>`;
+    });
+    let petals='';
+    for(let i=0;i<14;i++){
+      petals += `<path d="M${f1(198+i*15)},157 a7.5,7.5 0 0 0 15,0 z" fill="#cf9d84"/>`;
+    }
+    return {
+      defs:'',
+      body:`
+        <rect x="297.5" y="36" width="5" height="22" fill="#c9982f"/>
+        <circle cx="300" cy="60" r="8" fill="#c9982f"/>
+        <ellipse cx="300" cy="72" rx="17" ry="5.5" fill="#c9982f"/>
+        <path d="M198,156 C192,112 216,72 300,66 C384,72 408,112 402,156 Z"
+              fill="#e3bda6" stroke="#b9836a" stroke-width="1.3"/>
+        <path d="M232,150 C230,116 250,86 300,80 C350,86 370,116 368,150"
+              fill="none" stroke="#9d2b5e" stroke-width="1.2" opacity=".5"/>
+        ${petals}
+        <rect x="192" y="155" width="216" height="13" fill="#cf9d84" stroke="#b9836a" stroke-width="1"/>
+        ${arches}
+        ${cols}
+        <path d="M116,206 L484,206 C486,218 480,226 472,228 L128,228 C120,226 114,218 116,206 Z"
+              fill="#cf9d84" stroke="#a8705a" stroke-width="1.2"/>
+        <path d="M124,213 L476,213" stroke="#9d2b5e" stroke-width="1.1" opacity=".5"/>`,
+      eave:{ y:228, x0:126, x1:474 }
+    };
+  },
+
+  portugal(){
+    let pan='';
+    for(let i=0;i<27;i++){
+      const x=134+i*12.3;
+      pan += `<path d="M${f1(x)},224 a6.2,6.2 0 0 1 12.4,0 z" fill="#b8663a"/>`;
+    }
+    let az='';
+    for(let i=0;i<20;i++){
+      const x=136+i*16.4;
+      az += `<rect x="${f1(x)}" y="190" width="15" height="15" fill="#eef2f6" stroke="#2a5b93" stroke-width=".7"/>
+             <path d="M${f1(x+7.5)},193 l4.5,4.5 l-4.5,4.5 l-4.5,-4.5 z" fill="#2a5b93" opacity=".8"/>`;
+    }
+    return {
+      defs:'',
+      body:`
+        <path d="M134,224 L134,138 C134,118 158,104 190,102 C226,100 250,86 300,86
+                 C350,86 374,100 410,102 C442,104 466,118 466,138 L466,224 Z"
+              fill="#f4f1e7" stroke="#c3bda9" stroke-width="1.3"/>
+        <path d="M262,168 L262,132 A38,38 0 0 1 338,132 L338,168 Z" fill="#d9d3c2"/>
+        <path d="M262,168 L262,132 A38,38 0 0 1 338,132 L338,168" fill="none" stroke="#2a5b93" stroke-width="1.6"/>
+        <path d="M288,120 q12,-6 24,0 l-4,26 q-8,5 -16,0 z" fill="#9a7b33" stroke="#6d5620" stroke-width="1"/>
+        <rect x="298.5" y="110" width="3" height="12" fill="#6d5620"/>
+        ${az}
+        <rect x="134" y="205" width="332" height="19" fill="#f4f1e7" stroke="#c3bda9" stroke-width="1"/>
+        ${pan}
+        <circle cx="300" cy="76" r="6" fill="none" stroke="#2a5b93" stroke-width="2"/>`,
+      eave:{ y:230, x0:140, x1:460 }
+    };
+  },
+
+  australia(){
+    let posts='';
+    [124,476].forEach(x=>{
+      posts += `<rect x="${x-4}" y="208" width="8" height="52" fill="#8a7256"/>`;
+    });
+    return {
+      defs: tilePattern('t-aus','#c8c6bd','#a9a69a',7),
+      body:`
+        <path d="M96,140 L504,140 L504,170 C504,194 494,206 470,210 L130,210
+                 C106,206 96,194 96,170 Z"
+              fill="url(#t-aus)" stroke="#7e7b70" stroke-width="1.2"/>
+        <rect x="90" y="130" width="420" height="12" rx="3" fill="#a8492a"/>
+        <path d="M130,210 L470,210" stroke="#7e7b70" stroke-width="1.4"/>
+        <path d="M96,170 L504,170" stroke="#8f8c81" stroke-width="1" opacity=".7"/>
+        ${posts}
+        <rect x="86" y="126" width="8" height="8" fill="#a8492a"/>
+        <rect x="506" y="126" width="8" height="8" fill="#a8492a"/>`,
+      eave:{ y:210, x0:132, x1:468 }
+    };
+  },
+
+  newzealand(){
+    let slats='';
+    for(let i=1;i<20;i++){
+      const t=i/20, y=126+t*84, hw=(y-118)*0.90;
+      slats += `<path d="M${f1(300-hw)},${f1(y)} L${f1(300+hw)},${f1(y)}"
+                  stroke="#6d4630" stroke-width="1" opacity=".55"/>`;
+    }
+    return {
+      defs:'',
+      body:`
+        <path d="M300,122 L452,212 L148,212 Z" fill="#7d4f36"/>
+        ${slats}
+        <path d="M300,96 L128,214 L166,214 L300,122 Z" fill="#2f6b52" stroke="#1d4433" stroke-width="1.2"/>
+        <path d="M300,96 L472,214 L434,214 L300,122 Z" fill="#2f6b52" stroke="#1d4433" stroke-width="1.2"/>
+        <path d="${spiral(158,196,14,1.6,-1)}" fill="none" stroke="#e8e3d4" stroke-width="2.2"/>
+        <path d="${spiral(442,196,14,1.6,1)}" fill="none" stroke="#e8e3d4" stroke-width="2.2"/>
+        <path d="${spiral(228,152,9,1.4,-1)}" fill="none" stroke="#e8e3d4" stroke-width="1.6" opacity=".8"/>
+        <path d="${spiral(372,152,9,1.4,1)}" fill="none" stroke="#e8e3d4" stroke-width="1.6" opacity=".8"/>
+        <rect x="294" y="70" width="12" height="34" rx="3" fill="#2f6b52" stroke="#1d4433" stroke-width="1.2"/>
+        <path d="${spiral(300,72,7,1.2,1)}" fill="none" stroke="#e8e3d4" stroke-width="1.6"/>
+        <rect x="148" y="212" width="304" height="10" fill="#5d3a27"/>`,
+      eave:{ y:222, x0:156, x1:444 }
+    };
+  }
+};
+
+function roofSVG(c, crop){
+  const r = ROOFS[c.id]();
+  const vb = crop ? '78 58 444 182' : '0 0 600 560';
+  return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+    <defs>${r.defs||''}</defs>${r.body}</svg>`;
+}
+
+/* ============================================================
+   3. AUDIO
+   ============================================================ */
+const Sound = {
+  ctx:null, master:null, bus:null, windGain:null, windFilt:null,
+  noiseBuf:null, ready:false, on:false, volume:0.7,
+
+  makeNoise(sec){
+    const sr=this.ctx.sampleRate, len=sr*sec;
+    const b=this.ctx.createBuffer(1,len,sr), d=b.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    return b;
+  },
+  makeBrown(sec){
+    const sr=this.ctx.sampleRate, len=sr*sec;
+    const b=this.ctx.createBuffer(2,len,sr);
+    for(let ch=0;ch<2;ch++){
+      const d=b.getChannelData(ch); let last=0;
+      for(let i=0;i<len;i++){
+        const w=Math.random()*2-1;
+        last=(last+0.02*w)/1.02; d[i]=last*3.2;
+      }
+    }
+    return b;
+  },
+  makeIR(sec,decay){
+    const sr=this.ctx.sampleRate, len=Math.floor(sr*sec);
+    const b=this.ctx.createBuffer(2,len,sr);
+    for(let ch=0;ch<2;ch++){
+      const d=b.getChannelData(ch);
+      for(let i=0;i<len;i++){
+        d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay);
+      }
+    }
+    return b;
+  },
+
+  init(){
+    if(this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    const ctx = this.ctx = new AC();
+
+    this.master = ctx.createGain();
+    this.master.gain.value = this.volume;
+    this.master.connect(ctx.destination);
+
+    this.noiseBuf = this.makeNoise(1);
+
+    const conv = ctx.createConvolver();
+    conv.buffer = this.makeIR(3.4, 2.8);
+    const wet = ctx.createGain(); wet.gain.value = 0.34;
+    conv.connect(wet).connect(this.master);
+
+    this.bus = ctx.createGain(); this.bus.gain.value = 0.62;
+    this.bus.connect(this.master);
+    this.bus.connect(conv);
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.makeBrown(6); src.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type='bandpass'; bp.frequency.value=420; bp.Q.value=0.6;
+    const wg = ctx.createGain(); wg.gain.value = 0;
+    src.connect(bp).connect(wg).connect(this.master);
+    src.start();
+    this.windFilt=bp; this.windGain=wg;
+
+    this.ready = true;
+  },
+
+  setVolume(v){
+    this.volume=v;
+    if(this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, .05);
+  },
+  setWind(v){
+    if(!this.ready||!this.on) return;
+    const t=this.ctx.currentTime;
+    this.windGain.gain.setTargetAtTime(0.02+v*0.14, t, .35);
+    this.windFilt.frequency.setTargetAtTime(320+v*760, t, .4);
+  },
+
+  strike(freq, tim, vel, pan){
+    if(!this.ready || !this.on) return;
+    const ctx=this.ctx, t=ctx.currentTime+0.01;
+
+    const out=ctx.createGain(); out.gain.value=vel;
+    const body=ctx.createBiquadFilter();
+    body.type='lowpass'; body.frequency.value=tim.cutoff||6000; body.Q.value=.6;
+    out.connect(body);
+    if(ctx.createStereoPanner){
+      const p=ctx.createStereoPanner(); p.pan.value=Math.max(-1,Math.min(1,pan));
+      body.connect(p).connect(this.bus);
+    } else body.connect(this.bus);
+
+    let longest=0;
+    tim.partials.forEach((r,i)=>{
+      const o=ctx.createOscillator();
+      o.type=tim.wave||'sine';
+      o.frequency.value=freq*r*(1+(Math.random()-.5)*0.004);
+      const g=ctx.createGain();
+      const a=(tim.amps&&tim.amps[i]!=null)?tim.amps[i]:Math.pow(.55,i);
+      const d=Math.max(.08, tim.decay*Math.pow(tim.pdecay||.6,i));
+      longest=Math.max(longest,d);
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.linearRampToValueAtTime(a, t+(tim.attack||.003));
+      g.gain.exponentialRampToValueAtTime(.0001, t+d);
+      o.connect(g).connect(out);
+      o.start(t); o.stop(t+d+.12);
+    });
+
+    if(tim.noise){
+      const n=ctx.createBufferSource();
+      n.buffer=this.noiseBuf;
+      n.playbackRate.value=.7+Math.random()*.6;
+      const nf=ctx.createBiquadFilter();
+      nf.type='bandpass'; nf.frequency.value=freq*(tim.noiseF||3); nf.Q.value=1.1;
+      const ng=ctx.createGain();
+      ng.gain.setValueAtTime(tim.noise,t);
+      ng.gain.exponentialRampToValueAtTime(.0001, t+(tim.noiseD||.08));
+      n.connect(nf).connect(ng).connect(out);
+      n.start(t); n.stop(t+.5);
+    }
+    setTimeout(()=>{ try{ out.disconnect(); body.disconnect(); }catch(e){} }, (longest+.6)*1000);
+  }
+};
+
+/* ============================================================
+   4. STAGE / CANVAS
+   ============================================================ */
+const VW=600, VH=560;
+const cv  = document.getElementById('cv');
+const cx2 = cv.getContext('2d');
+const stageEl = document.getElementById('stage');
+
+let idx = 0;
+let place = COUNTRIES[0];
+let strands = [];
+let wind = 0;
+let windStrength = 0.6;
+let calm = false;
+let drift = false;
+let driftT = 0;
+let scale = 1;
+
+let lastW=0, lastH=0;
+function resizeCanvas(){
+  const dpr=Math.min(window.devicePixelRatio||1, 2);
+  const w=stageEl.clientWidth, h=stageEl.clientHeight;
+  if(!w||!h || (w===lastW && h===lastH)) return;
+  lastW=w; lastH=h;
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  scale=(w/VW)*dpr;
+  cx2.setTransform(scale,0,0,scale,0,0);
+}
+
+function buildStrands(c){
+  const e = ROOFS[c.id]().eave;
+  const n = 34;
+  strands = [];
+  for(let i=0;i<n;i++){
+    const t=(i+0.5)/n;
+    const bell=Math.pow(Math.sin(Math.PI*t),0.55);
+    strands.push({
+      x: e.x0 + t*(e.x1-e.x0),
+      y0: e.y,
+      len: 130 + bell*205 + Math.random()*55,
+      phase: Math.random()*Math.PI*2,
+      spd: .22+Math.random()*.5,
+      off: Math.random()*40,
+      flash: 0
+    });
+  }
+}
+
+function hexA(hex,a){
+  const n=parseInt(hex.slice(1),16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
+
+function render(t,dt){
+  cx2.clearRect(0,0,VW,VH);
+  const g = place.glyphs;
+
+
+  const step=15;
+  cx2.textAlign='center'; cx2.textBaseline='middle';
+
+  for(const s of strands){
+    if(s.flash>0) s.flash=Math.max(0, s.flash - dt*1.7);
+    s.off += s.spd*(0.5+wind*1.7)*dt*26*(calm?0.35:1);
+
+    const count=Math.floor(s.len/step);
+    const shift=Math.floor(s.off/step);
+    const frac=s.off%step;
+
+    for(let i=0;i<count;i++){
+      const depth=i/count;
+      const y=s.y0+10+i*step-frac;
+      const sway=(Math.sin(t*0.9+s.phase+depth*1.2)*3.5
+                 + wind*44*Math.sin(t*0.5+s.phase*0.6))
+                 * Math.pow(depth,1.5) * (calm?0.3:1);
+      const x=s.x+sway;
+
+      let a=Math.pow(1-depth,1.3)*0.44+0.02;
+      a*=Math.min(1,(1-depth)*3.2);
+      const ch=g.charAt((i+shift+Math.floor(s.x))%g.length);
+
+      cx2.font=f1(13-depth*3.4)+'px ui-monospace,Menlo,Consolas,monospace';
+      if(s.flash>0.02){
+        cx2.fillStyle=hexA(place.accent, Math.min(1,a+s.flash*0.7));
+      } else {
+        cx2.fillStyle=hexA(place.ink, a);
+      }
+      cx2.fillText(ch,x,y);
+    }
+  }
+}
+
+/* ============================================================
+   5. WIND + STRIKES
+   ============================================================ */
+function windAt(t){
+  const v = 0.30
+          + 0.24*Math.sin(t*0.17)
+          + 0.19*Math.sin(t*0.41+2.1)
+          + 0.12*Math.sin(t*0.93+0.7)
+          + 0.08*Math.sin(t*1.71+3.4);
+  return Math.max(0, Math.min(1, v)) * windStrength;
+}
+
+function pluck(){
+  if(!strands.length) return;
+  const s = strands[(Math.random()*strands.length)|0];
+  s.flash = 1;
+  const deg = place.scale[(Math.random()*place.scale.length)|0];
+  const freq = place.root*Math.pow(2, deg/12);
+  const pan = ((s.x-300)/220);
+  const vel = 0.20 + Math.random()*0.28 + wind*0.22;
+  Sound.strike(freq, place.timbre, vel, pan);
+}
+
+let last=performance.now(), clock=0;
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now; clock+=dt;
+
+  resizeCanvas();
+  if(resizeScene()) drawScene(place);
+  wind = windAt(clock);
+  /* the horizon breathes with the same gust, a few pixels of parallax */
+  if(sceneCv){
+    const drift = (wind-0.35)*13;
+    sceneCv.style.transform = 'scale(1.06) translate3d('+drift.toFixed(2)+'px,'+(drift*0.22).toFixed(2)+'px,0)';
+  }
+  /* the card arrives on a gust, not on a timer — the wind delivers it */
+  if(!sayingShown){
+    sayingT += dt;
+    if(wind > 0.58 || sayingT > 7){
+      sayingShown = true;
+      document.getElementById('saying').classList.add('in');
+    }
+  }
+  Sound.setWind(wind);
+
+  const rate = (0.45 + Math.pow(wind,2.2)*7.5) * (calm?0.45:1);
+  if(Math.random() < rate*dt){
+    pluck();
+    if(Math.random()<0.35) setTimeout(pluck, 90+Math.random()*260);
+    if(Math.random()<0.14) setTimeout(pluck, 320+Math.random()*420);
+  }
+
+  if(drift){
+    driftT+=dt;
+    if(driftT>25){ driftT=0; go(idx+1); }
+  }
+
+  render(clock,dt);
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   6. UI
+   ============================================================ */
+const $ = id => document.getElementById(id);
+
+function paint(c){
+  document.documentElement.style.setProperty('--bg',c.bg);
+  document.documentElement.style.setProperty('--ink',c.ink);
+  document.documentElement.style.setProperty('--accent',c.accent);
+  $('native').textContent = c.native;
+  $('roman').textContent  = c.roman ? '(' + c.roman + ')' : '';
+  $('gloss').textContent  = c.gloss;
+  $('headline').innerHTML = c.headline;
+  $('caption').textContent = c.caption;
+  const sy = SAYINGS[c.id] || {orig:'',en:'',who:''};
+  $('sayOrig').textContent = sy.orig || '';
+  $('sayEn').textContent   = sy.en;
+  $('sayWho').textContent  = sy.who;
+  $('saying').classList.remove('in');
+  sayingShown = false; sayingT = 0;
+  $('roofHost').innerHTML = roofSVG(c,false);
+  drawScene(c);
+
+  const prev = COUNTRIES[(idx-1+COUNTRIES.length)%COUNTRIES.length];
+  const next = COUNTRIES[(idx+1)%COUNTRIES.length];
+  $('prevThumb').innerHTML = roofSVG(prev,true);
+  $('nextThumb').innerHTML = roofSVG(next,true);
+  $('prevLbl').textContent = prev.name;
+  $('nextLbl').textContent = next.name;
+
+  [...$('dots').children].forEach((d,i)=>d.classList.toggle('on', i===idx));
+  document.title = 'Windward — ' + c.name;
+}
+
+function go(i){
+  idx=((i%COUNTRIES.length)+COUNTRIES.length)%COUNTRIES.length;
+  driftT=0;
+  stageEl.classList.add('fading');
+  $('copy').style.opacity=0; $('caption').style.opacity=0;
+  setTimeout(()=>{
+    place=COUNTRIES[idx];
+    paint(place);
+    buildStrands(place);
+    stageEl.classList.remove('fading');
+    $('copy').style.opacity=''; $('caption').style.opacity='';
+  },380);
+}
+
+/* dots */
+COUNTRIES.forEach((c,i)=>{
+  const b=document.createElement('button');
+  b.setAttribute('aria-label',c.name);
+  b.onclick=()=>go(i);
+  $('dots').appendChild(b);
+});
+
+/* destinations grid */
+COUNTRIES.forEach((c,i)=>{
+  const card=document.createElement('button');
+  card.className='card';
+  card.innerHTML=`<span class="art">${roofSVG(c,true)}</span>
+    <div class="nm">${c.name}</div><div class="gl">${c.native} · ${c.gloss}</div><div class="gl cap">${c.caption}</div>`;
+  card.onclick=()=>{ closeSheets(); go(i); };
+  $('destGrid').appendChild(card);
+});
+
+$('prevBtn').onclick=()=>go(idx-1);
+$('nextBtn').onclick=()=>go(idx+1);
+
+window.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight') go(idx+1);
+  else if(e.key==='ArrowLeft') go(idx-1);
+  else if(e.key==='Escape'){ closeSheets(); $('panel').classList.remove('open'); }
+  else if(e.key===' '){ e.preventDefault(); $('soundBtn').click(); }
+});
+
+/* sound toggle */
+$('soundBtn').onclick=()=>{
+  Sound.init();
+  if(!Sound.ready){ $('soundTxt').textContent='No audio'; return; }
+  if(Sound.on){
+    Sound.on=false;
+    Sound.windGain.gain.setTargetAtTime(0, Sound.ctx.currentTime, .2);
+    Sound.ctx.suspend();
+    $('soundBtn').classList.remove('live');
+    $('soundTxt').textContent='Listen';
+  } else {
+    Sound.ctx.resume();
+    Sound.on=true;
+    $('soundBtn').classList.add('live');
+    $('soundTxt').textContent='Listening';
+  }
+};
+
+/* sheets */
+function closeSheets(){
+  document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'));
+  $('closeX').style.display='none';
+  document.querySelectorAll('.topbar nav button').forEach(b=>
+    b.classList.toggle('active', b.dataset.sheet===''));
+}
+document.querySelectorAll('.topbar nav button').forEach(btn=>{
+  btn.onclick=()=>{
+    closeSheets();
+    document.querySelectorAll('.topbar nav button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const k=btn.dataset.sheet;
+    if(k){ $('sheet-'+k).classList.add('open'); $('closeX').style.display='block'; }
+  };
+});
+$('closeX').onclick=closeSheets;
+
+/* configure */
+$('configBtn').onclick=()=>$('panel').classList.toggle('open');
+$('vol').oninput=e=>{ $('volVal').textContent=e.target.value; Sound.setVolume(e.target.value/100); };
+$('windS').oninput=e=>{ $('windVal').textContent=e.target.value; windStrength=e.target.value/100; };
+$('calm').onchange=e=>{ calm=e.target.checked; };
+$('drift').onchange=e=>{ drift=e.target.checked; driftT=0; };
+
+if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  calm=true; $('calm').checked=true;
+}
+
+/* boot */
+window.addEventListener('resize',function(){ resizeCanvas(); if(resizeScene()) drawScene(place); });
+if(window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(stageEl);
+resizeCanvas();
+resizeScene();
+paint(place);
+buildStrands(place);
+requestAnimationFrame(now=>{ last=now; loop(now); });
+</script>
+</body>
+</html>
